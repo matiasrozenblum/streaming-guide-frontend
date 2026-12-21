@@ -137,11 +137,17 @@ export function RecapSignedOut() {
   }, []);
 
   const handleSignedIn = useCallback(() => {
-    trackEvent({
-      action: "recap_signup_complete",
-      params: { surface: "web" },
-    });
+    // The refresh is what takes the person to their recap; it goes first so
+    // that nothing in the tracking call can ever leave them on the pitch.
     router.refresh();
+    try {
+      trackEvent({
+        action: "recap_signup_complete",
+        params: { surface: "web" },
+      });
+    } catch {
+      // Losing the event is fine; the sign-in already happened.
+    }
   }, [router]);
 
   const ease = "cubic-bezier(.22,.61,.36,1)";
