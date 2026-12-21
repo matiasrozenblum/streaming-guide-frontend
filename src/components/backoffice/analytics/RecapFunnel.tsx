@@ -238,8 +238,9 @@ export function RecapFunnel({
         </Alert>
       )}
       <Alert severity="info" variant="outlined">
-        Por ahora solo la web: la app todavía no manda sus eventos a nuestra
-        base, solo a PostHog y Firebase.
+        La app suma sus eventos desde la versión 1.2.0. Hasta que esa versión
+        esté publicada y la gente actualice, estos números son casi todos de la
+        web.
       </Alert>
 
       <Card variant="outlined">
@@ -253,12 +254,12 @@ export function RecapFunnel({
 
       <Box sx={grid}>
         <Figure
-          label="Visitas web, logueados"
+          label="Aperturas con sesión"
           value={funnel.visits.signed_in}
-          hint="Personas distintas con sesión que entraron a /mi-resumen"
+          hint="Personas distintas que entraron a Mi resumen (web y app)"
         />
         <Figure
-          label="Visitas web, sin sesión"
+          label="Aperturas sin sesión"
           value={funnel.visits.anonymous}
           hint="Dispositivos distintos; ven la presentación, no un resumen"
         />
