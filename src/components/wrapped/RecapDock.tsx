@@ -439,6 +439,7 @@ function MobileCarousel({
   slide,
   viewportWidth,
   onShare,
+  onPlacaView,
   busy,
 }: {
   recap: Recap;
@@ -446,6 +447,7 @@ function MobileCarousel({
   slide: number;
   viewportWidth: number;
   onShare: (kind: PlacaKind, target: string) => void;
+  onPlacaView?: PlacaViewHandler;
   busy: boolean;
 }) {
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -476,7 +478,10 @@ function MobileCarousel({
       }
     });
     setCurrent(best);
-  }, []);
+    // The first placa is on screen from the start; only reaching another one
+    // is a swipe. Scroll fires many times per gesture, the handler dedupes.
+    if (best !== 0) onPlacaView?.(kinds[best], best, kinds.length, "swipe");
+  }, [kinds, onPlacaView]);
 
   return (
     <>
@@ -542,13 +547,23 @@ function MobileCarousel({
   );
 }
 
+/** Somebody looked at a placa on purpose: see RecapClient. */
+export type PlacaViewHandler = (
+  kind: PlacaKind,
+  index: number,
+  total: number,
+  trigger: "swipe" | "hover",
+) => void;
+
 export function RecapDock({
   recap,
   onShare,
+  onPlacaView,
   busy,
 }: {
   recap: Recap;
   onShare: (kind: PlacaKind, target: string) => void;
+  onPlacaView?: PlacaViewHandler;
   busy: boolean;
 }) {
   const theme = useTheme();
@@ -570,6 +585,7 @@ export function RecapDock({
           slide={metrics.slide}
           viewportWidth={metrics.viewportWidth}
           onShare={onShare}
+          onPlacaView={onPlacaView}
           busy={busy}
         />
       </Box>
@@ -598,9 +614,15 @@ export function RecapDock({
         return (
           <Box
             key={kind}
-            onMouseEnter={() => setActive(kind)}
+            onMouseEnter={() => {
+              setActive(kind);
+              onPlacaView?.(kind, index, kinds.length, "hover");
+            }}
             onMouseLeave={() => setActive((c) => (c === kind ? null : c))}
-            onFocus={() => setActive(kind)}
+            onFocus={() => {
+              setActive(kind);
+              onPlacaView?.(kind, index, kinds.length, "hover");
+            }}
             onBlur={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget as Node)) {
                 setActive((c) => (c === kind ? null : c));

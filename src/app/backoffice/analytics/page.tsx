@@ -28,6 +28,7 @@ import {
   getChannelRanking,
   getStreamerRanking,
   getEventNames,
+  getRecapFunnel,
   metricLabel,
   DEFAULT_METRIC,
   DEFAULT_STREAMER_METRIC,
@@ -37,11 +38,13 @@ import {
   type EventName,
   type Granularity,
   type Platform,
+  type RecapFunnel as RecapFunnelData,
 } from "@/services/analytics";
 import { StatTiles } from "@/components/backoffice/analytics/StatTiles";
 import { TrendChart } from "@/components/backoffice/analytics/TrendChart";
 import { RankingTable } from "@/components/backoffice/analytics/RankingTable";
 import { InstagramExport } from "@/components/backoffice/analytics/InstagramExport";
+import { RecapFunnel } from "@/components/backoffice/analytics/RecapFunnel";
 
 const TABS = [
   "Resumen",
@@ -49,7 +52,10 @@ const TABS = [
   "Programas",
   "Canales",
   "Streamers",
+  "Mi resumen",
 ] as const;
+
+const RECAP_TAB = TABS.indexOf("Mi resumen");
 
 export default function AnalyticsPage() {
   const [tab, setTab] = useState(0);
@@ -125,6 +131,35 @@ export default function AnalyticsPage() {
       // worth blocking the dashboard over.
       .catch(() => setEventNames([]));
   }, []);
+
+  /**
+   * Fetched on its own and only while its tab is open: it reads raw events
+   * rather than rollups, and a failure here should not blank the other tabs.
+   */
+  const [funnel, setFunnel] = useState<RecapFunnelData | null>(null);
+  const [funnelLoading, setFunnelLoading] = useState(false);
+  const [funnelError, setFunnelError] = useState(false);
+
+  useEffect(() => {
+    if (tab !== RECAP_TAB) return;
+    let cancelled = false;
+    setFunnelLoading(true);
+    setFunnelError(false);
+    getRecapFunnel(range)
+      .then((data) => {
+        if (!cancelled) setFunnel(data);
+      })
+      .catch((err) => {
+        console.error("[analytics] recap funnel failed", err);
+        if (!cancelled) setFunnelError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setFunnelLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, range]);
 
   const metricOptions = useMemo(() => {
     const names = eventNames.map((e) => e.event_name);
@@ -346,6 +381,14 @@ export default function AnalyticsPage() {
             </CardContent>
           </Card>
         )}
+        {tab === RECAP_TAB &&
+          (funnelError ? (
+            <Alert severity="error">
+              No se pudo cargar el embudo de Mi resumen.
+            </Alert>
+          ) : (
+            <RecapFunnel funnel={funnel} loading={funnelLoading} />
+          ))}
       </Box>
     </LocalizationProvider>
   );

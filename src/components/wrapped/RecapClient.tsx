@@ -129,12 +129,26 @@ export function RecapClient() {
     setLoading(true);
     setError(null);
 
+    /**
+     * One per load, naming what the person got: a recap, the "not enough yet"
+     * screen, or an error. The top of the Mi resumen funnel in the backoffice.
+     */
+    const trackView = (state: "data" | "empty" | "error") =>
+      trackEvent({
+        action: "recap_view",
+        params: { period, state, surface: "web" },
+      });
+
     getMyRecap({ period })
       .then((data) => {
-        if (!cancelled) setRecap(data);
+        if (cancelled) return;
+        setRecap(data);
+        trackView(data.enough_data ? "data" : "empty");
       })
       .catch(() => {
-        if (!cancelled) setError("No pudimos traer tu resumen. Probá de nuevo.");
+        if (cancelled) return;
+        setError("No pudimos traer tu resumen. Probá de nuevo.");
+        trackView("error");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -184,6 +198,38 @@ export function RecapClient() {
       cancelled = true;
     };
   }, [recap, period]);
+
+  const changePeriod = useCallback(
+    (next: RecapPeriod) => {
+      if (next === period) return;
+      trackEvent({
+        action: "recap_period_change",
+        params: { from: period, to: next, surface: "web" },
+      });
+      setPeriod(next);
+    },
+    [period],
+  );
+
+  /**
+   * A placa somebody actually looked at: swiped to on a phone, hovered or
+   * focused on a computer. Never the one that is simply on screen when the
+   * page loads, or every visit would count as engagement. Once per placa and
+   * period, so hovering back and forth across the row is one event, not ten.
+   */
+  const seenPlacas = useRef(new Set<string>());
+  const handlePlacaView = useCallback(
+    (kind: PlacaKind, index: number, total: number, trigger: "swipe" | "hover") => {
+      const key = `${period}:${kind}`;
+      if (seenPlacas.current.has(key)) return;
+      seenPlacas.current.add(key);
+      trackEvent({
+        action: "recap_placa_view",
+        params: { kind, index, total, trigger, period, surface: "web" },
+      });
+    },
+    [period],
+  );
 
   /** The one thing that always works: hand the file to the browser. */
   const save = useCallback((blob: Blob, kind: PlacaKind) => {
@@ -368,7 +414,7 @@ export function RecapClient() {
           Mi resumen
         </Typography>
 
-        <PeriodSwitch value={period} onChange={setPeriod} disabled={loading} />
+        <PeriodSwitch value={period} onChange={changePeriod} disabled={loading} />
 
         {recap && (
           <Typography sx={{ fontSize: 14, color: "#94A3B8" }}>
@@ -425,7 +471,12 @@ export function RecapClient() {
       {!loading && recap && !recap.enough_data && <EmptyRecap recap={recap} />}
 
       {!loading && recap?.enough_data && (
-        <RecapDock recap={recap} onShare={handleShare} busy={sharing} />
+        <RecapDock
+          recap={recap}
+          onShare={handleShare}
+          onPlacaView={handlePlacaView}
+          busy={sharing}
+        />
       )}
 
       {shareMessage && (
