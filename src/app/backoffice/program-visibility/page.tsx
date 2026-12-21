@@ -29,6 +29,15 @@ import {
 import { Undo as UndoIcon, VisibilityOff } from '@mui/icons-material';
 import { Channel } from '@/types/channel';
 
+interface BatchChannel {
+  /** null: programas de una operación vieja que ya no existen o no tienen canal. */
+  channel_id: number | null;
+  /** Programas que cambió la operación en ese canal (0 = no tenía nada que cambiar). */
+  program_count: number;
+  reverted_count: number;
+  reverted_at: string | null;
+}
+
 interface VisibilityBatch {
   id: number;
   is_visible: boolean;
@@ -36,13 +45,21 @@ interface VisibilityBatch {
   program_ids: number[];
   created_at: string;
   reverted_at: string | null;
+  // Desde el backend 1.50.0; con uno anterior no vienen y se revierte todo junto.
+  status?: 'active' | 'partial' | 'reverted';
+  channels?: BatchChannel[];
 }
 
 interface BulkResult {
   batch_id: number | null;
   updated: number;
   program_ids: number[];
+  fully_reverted?: boolean;
 }
+
+/** Canales de la operación que todavía se pueden revertir. */
+const pendingChannels = (batch: VisibilityBatch) =>
+  (batch.channels ?? []).filter((c) => c.program_count > 0 && !c.reverted_at);
 
 type Feedback = { severity: 'success' | 'error' | 'info'; message: string; undoBatchId?: number };
 
@@ -67,12 +84,15 @@ export default function ProgramVisibilityPage() {
   const [loading, setLoading] = useState(true);
   const [confirmHide, setConfirmHide] = useState(false);
   const [confirmRevert, setConfirmRevert] = useState<VisibilityBatch | null>(null);
+  // Canales marcados en el diálogo de revertir (solo ids reales; null no se puede pedir suelto).
+  const [revertSelection, setRevertSelection] = useState<Set<number>>(new Set());
   const [working, setWorking] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
 
   const channelName = useMemo(() => {
     const byId = new Map(channels.map((c) => [c.id, c.name]));
-    return (id: number) => byId.get(id) ?? `#${id}`;
+    return (id: number | null) =>
+      id === null ? 'Programas sin canal' : (byId.get(id) ?? `#${id}`);
   }, [channels]);
 
   const fetchBatches = useCallback(async () => {
@@ -134,18 +154,42 @@ export default function ProgramVisibilityPage() {
     }
   };
 
-  const handleRevert = async (batchId: number) => {
+  const openRevert = (batch: VisibilityBatch) => {
+    setRevertSelection(
+      new Set(
+        pendingChannels(batch)
+          .map((c) => c.channel_id)
+          .filter((id): id is number => id !== null)
+      )
+    );
+    setConfirmRevert(batch);
+  };
+
+  /** Sin `channelIds` revierte todo lo pendiente de la operación. */
+  const handleRevert = async (batchId: number, channelIds?: number[]) => {
     setWorking(true);
     try {
-      const res = await fetch(`/api/programs/visibility/batches/${batchId}/revert`, { method: 'POST' });
+      const res = await fetch(`/api/programs/visibility/batches/${batchId}/revert`, {
+        method: 'POST',
+        ...(channelIds
+          ? {
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ channel_ids: channelIds }),
+            }
+          : {}),
+      });
       if (!res.ok) throw new Error(await errorMessage(res, 'No se pudo revertir'));
       const result: BulkResult = await res.json();
+      const restored =
+        result.updated === 0
+          ? 'los programas ya estaban como antes'
+          : `${result.updated} programa${result.updated === 1 ? '' : 's'} restaurado${result.updated === 1 ? '' : 's'}`;
       setFeedback({
         severity: 'success',
         message:
-          result.updated === 0
-            ? 'Operación revertida (los programas ya estaban como antes).'
-            : `Operación revertida: ${result.updated} programa${result.updated === 1 ? '' : 's'} restaurado${result.updated === 1 ? '' : 's'}.`,
+          result.fully_reverted === false
+            ? `Canales revertidos: ${restored}. El resto de la operación sigue activa.`
+            : `Operación revertida: ${restored}.`,
       });
       await fetchBatches();
     } catch (err) {
@@ -246,12 +290,36 @@ export default function ProgramVisibilityPage() {
                   <TableCell>{formatDate(batch.created_at)}</TableCell>
                   <TableCell>{batch.is_visible ? 'Mostró' : 'Ocultó'}</TableCell>
                   <TableCell>
-                    {batch.channel_ids.length ? batch.channel_ids.map(channelName).join(', ') : '—'}
+                    {batch.channels?.length
+                      ? batch.channels.map((c, i) => (
+                          <span key={c.channel_id ?? 'none'}>
+                            {i > 0 && ', '}
+                            <Box
+                              component="span"
+                              sx={
+                                c.reverted_at && !batch.reverted_at
+                                  ? { textDecoration: 'line-through', color: 'text.secondary' }
+                                  : undefined
+                              }
+                            >
+                              {channelName(c.channel_id)}
+                            </Box>
+                          </span>
+                        ))
+                      : batch.channel_ids.length
+                        ? batch.channel_ids.map(channelName).join(', ')
+                        : '—'}
                   </TableCell>
                   <TableCell align="right">{batch.program_ids.length}</TableCell>
                   <TableCell>
                     {batch.reverted_at ? (
                       <Chip size="small" label={`Revertida ${formatDate(batch.reverted_at)}`} />
+                    ) : batch.status === 'partial' ? (
+                      <Chip
+                        size="small"
+                        color="info"
+                        label={`Parcial (${(batch.channels ?? []).filter((c) => c.reverted_at).length} de ${(batch.channels ?? []).filter((c) => c.program_count > 0).length} canales revertidos)`}
+                      />
                     ) : (
                       <Chip size="small" color={batch.is_visible ? 'success' : 'warning'} label="Activa" />
                     )}
@@ -262,7 +330,7 @@ export default function ProgramVisibilityPage() {
                         size="small"
                         startIcon={<UndoIcon />}
                         disabled={working}
-                        onClick={() => setConfirmRevert(batch)}
+                        onClick={() => openRevert(batch)}
                       >
                         Revertir
                       </Button>
@@ -293,25 +361,108 @@ export default function ProgramVisibilityPage() {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={confirmRevert !== null} onClose={() => !working && setConfirmRevert(null)}>
+      <Dialog
+        open={confirmRevert !== null}
+        onClose={() => !working && setConfirmRevert(null)}
+        fullWidth
+        maxWidth="xs"
+      >
         <DialogTitle>¿Revertir la operación?</DialogTitle>
         <DialogContent>
-          <DialogContentText>
-            {confirmRevert &&
-              `Se van a volver a ${confirmRevert.is_visible ? 'ocultar' : 'mostrar'} los ${confirmRevert.program_ids.length} programas de esta operación. Los que se hayan cambiado a mano después no se tocan.`}
-          </DialogContentText>
+          {confirmRevert && (() => {
+            const pending = pendingChannels(confirmRevert);
+            const verb = confirmRevert.is_visible ? 'ocultar' : 'mostrar';
+            // Backend anterior a 1.50.0 o una sola opción posible: sin elegir canales.
+            if (pending.length <= 1) {
+              return (
+                <DialogContentText>
+                  {`Se van a volver a ${verb} los programas pendientes de esta operación. Los que se hayan cambiado a mano después no se tocan.`}
+                </DialogContentText>
+              );
+            }
+            const pendingIds = pending
+              .map((c) => c.channel_id)
+              .filter((id): id is number => id !== null);
+            const allSelected = pendingIds.every((id) => revertSelection.has(id));
+            return (
+              <>
+                <DialogContentText sx={{ mb: 1 }}>
+                  {`Elegí qué canales volver a ${verb}. Los programas que se hayan cambiado a mano después no se tocan.`}
+                </DialogContentText>
+                <Stack>
+                  {(confirmRevert.channels ?? []).map((c) => {
+                    const done = Boolean(c.reverted_at);
+                    const empty = c.program_count === 0;
+                    const isNull = c.channel_id === null;
+                    const checked = isNull
+                      ? !done && !empty && allSelected
+                      : !done && !empty && revertSelection.has(c.channel_id as number);
+                    const detail = done
+                      ? 'ya revertido'
+                      : empty
+                        ? 'sin cambios'
+                        : `${c.program_count} programa${c.program_count === 1 ? '' : 's'}`;
+                    return (
+                      <FormControlLabel
+                        key={c.channel_id ?? 'none'}
+                        disabled={done || empty || isNull || working}
+                        control={
+                          <Checkbox
+                            checked={checked}
+                            onChange={() =>
+                              setRevertSelection((prev) => {
+                                const next = new Set(prev);
+                                const id = c.channel_id as number;
+                                if (next.has(id)) next.delete(id);
+                                else next.add(id);
+                                return next;
+                              })
+                            }
+                          />
+                        }
+                        label={`${channelName(c.channel_id)} (${detail})`}
+                      />
+                    );
+                  })}
+                </Stack>
+                {pending.some((c) => c.channel_id === null) && (
+                  <Typography variant="caption" color="text.secondary">
+                    &quot;Programas sin canal&quot; solo se revierte junto con todos los demás.
+                  </Typography>
+                )}
+              </>
+            );
+          })()}
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmRevert(null)} disabled={working}>
             Cancelar
           </Button>
-          <Button
-            variant="contained"
-            onClick={() => confirmRevert && handleRevert(confirmRevert.id)}
-            disabled={working}
-          >
-            {working ? <CircularProgress size={20} /> : 'Revertir'}
-          </Button>
+          {(() => {
+            if (!confirmRevert) return null;
+            const pending = pendingChannels(confirmRevert);
+            const pendingIds = pending
+              .map((c) => c.channel_id)
+              .filter((id): id is number => id !== null);
+            const chosen = pendingIds.filter((id) => revertSelection.has(id));
+            // Todos los pendientes marcados (o no hay para elegir): revertir todo, sin body.
+            const all = pending.length <= 1 || chosen.length === pendingIds.length;
+            return (
+              <Button
+                variant="contained"
+                onClick={() => handleRevert(confirmRevert.id, all ? undefined : chosen)}
+                disabled={working || (!all && chosen.length === 0)}
+              >
+                {working ? (
+                  <CircularProgress size={20} />
+                ) : all ? (
+                  'Revertir todo'
+                ) : (
+                  `Revertir ${chosen.length} canal${chosen.length === 1 ? '' : 'es'}`
+                )}
+              </Button>
+            );
+          })()}
         </DialogActions>
       </Dialog>
 
