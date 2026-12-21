@@ -19,6 +19,14 @@ y este proyecto utiliza [SemVer](https://semver.org/lang/es/).
 
 ---
 
+## [1.40.0] - 2026-12-21
+
+### Added
+
+- **Revertir por canal en Pausar programación**: el botón Revertir abre un diálogo con un checkbox por canal de la operación, todos marcados por defecto. Para volver a mostrar uno solo (por ejemplo Olga), se desmarcan los demás. Los canales ya revertidos aparecen deshabilitados, y los que no tenían nada que ocultar figuran como "sin cambios". En el historial, los canales ya revertidos se ven tachados y el estado pasa a *Parcial (x de y canales revertidos)* hasta que se revierte el último. Necesita el backend 1.50.0; con uno anterior, el botón revierte la operación entera, como antes.
+
+---
+
 ## [1.39.0] - 2026-12-21
 
 ### Added
