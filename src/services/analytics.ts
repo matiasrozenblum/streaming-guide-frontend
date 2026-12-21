@@ -229,6 +229,47 @@ export async function getMyRecap(params?: {
 }
 
 /** Human labels for the event names the backoffice surfaces most. */
+export interface RecapFunnelStep {
+  id: "viewed" | "had_data" | "interacted" | "tried_share" | "shared";
+  label: string;
+  people: number;
+}
+
+export interface RecapFunnelBreakdown {
+  key: string;
+  events: number;
+  people: number;
+}
+
+export interface RecapFunnel {
+  from: string;
+  to: string;
+  /** Oldest raw event kept; the funnel cannot see further back than this. */
+  retained_since: string | null;
+  retention_days: number;
+  /** Nested: each step is a subset of the one before it. */
+  steps: RecapFunnelStep[];
+  visits: { signed_in: number; anonymous: number; events: number };
+  signed_out: {
+    viewed: number;
+    signup_clicked: number;
+    signup_completed: number;
+  };
+  push_opened: number;
+  period_changes: { events: number; people: number };
+  views_by_state: RecapFunnelBreakdown[];
+  share_outcomes: RecapFunnelBreakdown[];
+  share_targets: RecapFunnelBreakdown[];
+  placas: RecapFunnelBreakdown[];
+}
+
+export async function getRecapFunnel(params: RangeParams): Promise<RecapFunnel> {
+  const { data } = await api.get<RecapFunnel>("/analytics/recap-funnel", {
+    params,
+  });
+  return data;
+}
+
 export const METRIC_LABELS: Record<string, string> = {
   click_youtube_live: "Clicks en vivo",
   click_youtube_deferred: "Clicks en diferido",
@@ -243,6 +284,14 @@ export const METRIC_LABELS: Record<string, string> = {
   home_page_visit: "Visitas al home",
   login_success: "Logins",
   signup_success: "Registros",
+  recap_view: "Mi resumen: aperturas",
+  recap_period_change: "Mi resumen: cambios de período",
+  recap_placa_view: "Mi resumen: placas vistas",
+  recap_share: "Mi resumen: compartir",
+  recap_push_open: "Mi resumen: aperturas desde el push",
+  recap_signed_out_view: "Mi resumen: vistas sin sesión",
+  recap_signup_click: "Mi resumen: inicios de registro",
+  recap_signup_complete: "Mi resumen: registros completados",
 };
 
 export const metricLabel = (metric: string): string =>

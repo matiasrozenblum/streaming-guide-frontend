@@ -17,6 +17,15 @@ y este proyecto utiliza [SemVer](https://semver.org/lang/es/).
 
 ---
 
+## [1.41.0] - 2026-12-21
+
+### Added
+
+- **Pestaña "Mi resumen" en Métricas del backoffice**: embudo de personas que abrieron Mi resumen, tenían resumen, interactuaron, intentaron compartir y compartieron, con el porcentaje que pasa de cada paso al siguiente. Suma visitas web a `/mi-resumen` (logueados y sin sesión), la página de presentación con el inicio y el final del registro, aperturas desde el push y desgloses por estado, placa, resultado y botón. Avisa cuando el rango arranca antes de los 90 días de eventos crudos que se guardan. Necesita el backend 1.51.0.
+- **Eventos nuevos en Mi resumen (web)**: `recap_view` (con `state`: `data`, `empty` o `error`), `recap_period_change`, `recap_placa_view` (al deslizar en el celular o pasar el mouse en la compu; la primera placa a la vista no cuenta, y cada placa se cuenta una vez por período), `recap_signed_out_view`, `recap_signup_click` (al pasar del paso del email) y `recap_signup_complete`. Llegan a GA4, PostHog, Datadog y a nuestra base, igual que `recap_share`.
+
+---
+
 ## [1.40.0] - 2026-12-21
 
 ### Added
