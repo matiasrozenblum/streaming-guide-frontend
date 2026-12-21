@@ -21,7 +21,8 @@ import {
   Insights,
   Category as CategoryIcon,
   Person as PersonIcon,
-  ViewCarousel
+  ViewCarousel,
+  VisibilityOff
 } from '@mui/icons-material';
 import type { SessionWithToken } from '@/types/session';
 import UserMenu from '@/components/UserMenu';
@@ -59,6 +60,7 @@ export default function BackofficeLayout({ children }: { children: React.ReactNo
     { text: 'Panelistas', icon: <Mic />,     path: '/backoffice/panelists' },
     { text: 'Horarios',   icon: <Schedule />,   path: '/backoffice/schedules' },
     { text: 'Cambios Semanales', icon: <CalendarMonth />, path: '/backoffice/weekly-overrides' },
+    { text: 'Pausar programación', icon: <VisibilityOff />, path: '/backoffice/program-visibility' },
     { text: 'Configs',    icon: <ToggleOn />, path: '/backoffice/configs' },
     { text: 'Cambios',    icon: <TrackChanges />, path: '/backoffice/changes' },
     { text: 'Usuarios',   icon: <People />,     path: '/backoffice/users' },
