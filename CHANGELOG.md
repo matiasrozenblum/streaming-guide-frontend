@@ -17,6 +17,14 @@ y este proyecto utiliza [SemVer](https://semver.org/lang/es/).
 
 ---
 
+## [1.39.0] - 2026-12-21
+
+### Added
+
+- **Pausar programación** en el backoffice (`/backoffice/program-visibility`): se eligen canales y se ocultan todos sus programas de una vez. Los canales siguen en la grilla, vacíos. Cada operación queda en un historial con un botón **Revertir**, y justo después de ocultar aparece un **Deshacer** por si fue un error. Necesita el backend 1.49.0.
+
+---
+
 ## [1.38.0] - 2026-11-28
 
 ### Added
