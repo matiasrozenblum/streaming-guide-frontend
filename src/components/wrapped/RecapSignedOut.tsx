@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Box, Typography } from "@mui/material";
 import { useRouter } from "next/navigation";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import LoginModal from "@/components/auth/LoginModal";
+import { event as trackEvent } from "@/lib/gtag";
 import Header from "@/components/Header";
 import BottomNavigation, {
   useBottomNavHeight,
@@ -109,9 +110,39 @@ export function RecapSignedOut() {
    * the whole screen: the steps that follow need the room the pitch is using.
    */
   const [expanded, setExpanded] = useState(false);
+
+  /**
+   * The top of the Mi resumen funnel for people without an account: they saw
+   * the pitch, started with the form, and came out signed in. Leaving the
+   * e-mail step is the first sign of intent the inline form exposes; Google
+   * sign-in redirects away before anything here could see it.
+   */
+  const startedSignup = useRef(false);
+  useEffect(() => {
+    trackEvent({
+      action: "recap_signed_out_view",
+      params: { surface: "web" },
+    });
+  }, []);
+
   const handlePhase = useCallback((phase: "email" | "flow") => {
     setExpanded(phase === "flow");
+    if (phase === "flow" && !startedSignup.current) {
+      startedSignup.current = true;
+      trackEvent({
+        action: "recap_signup_click",
+        params: { method: "email", surface: "web" },
+      });
+    }
   }, []);
+
+  const handleSignedIn = useCallback(() => {
+    trackEvent({
+      action: "recap_signup_complete",
+      params: { surface: "web" },
+    });
+    router.refresh();
+  }, [router]);
 
   const ease = "cubic-bezier(.22,.61,.36,1)";
 
@@ -385,7 +416,7 @@ export function RecapSignedOut() {
             open
             variant="inline"
             onPhaseChange={handlePhase}
-            onClose={() => router.refresh()}
+            onClose={handleSignedIn}
           />
         </Box>
       </Box>
