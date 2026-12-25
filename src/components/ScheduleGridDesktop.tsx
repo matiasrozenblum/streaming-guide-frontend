@@ -11,7 +11,7 @@ import { Channel, Category } from '@/types/channel';
 import { Schedule } from '@/types/schedule';
 import { getColorForChannel } from '@/utils/colors';
 import { useLayoutValues, DAY_ORDER, DAY_WITH_OVERFLOW_WIDTH_PX, DayOfWeek } from '@/constants/layout';
-import { getOverflowSchedules } from '@/utils/overflow';
+import { getCarryOverSchedules, getOverflowSchedules } from '@/utils/overflow';
 import { AccessTime } from '@mui/icons-material';
 import weekday from 'dayjs/plugin/weekday';
 import { useInView } from 'react-intersection-observer';
@@ -139,9 +139,16 @@ export const ScheduleGridDesktop = ({ channels, schedules, categories, categorie
     );
   }
 
-  const schedulesForDay = localizedSchedules.filter(s => s.day_of_week === selectedDay);
+  const selectedDayIndex = DAY_ORDER.indexOf(selectedDay as DayOfWeek);
+  const prevDay = DAY_ORDER[(selectedDayIndex + 6) % 7];
 
-  const nextDay = DAY_ORDER[(DAY_ORDER.indexOf(selectedDay as DayOfWeek) + 1) % 7];
+  // Rows of selectedDay plus the 00:00–end tail of the previous day's cross-midnight blocks.
+  const schedulesForDay = [
+    ...localizedSchedules.filter(s => s.day_of_week === selectedDay),
+    ...getCarryOverSchedules(localizedSchedules, selectedDay, prevDay),
+  ];
+
+  const nextDay = DAY_ORDER[(selectedDayIndex + 1) % 7];
 
   // Sunday overflow always uses nextWeekMondaySchedules (localized).
   // The overflow shows the start of the NEXT local day (Monday), which semantically belongs
