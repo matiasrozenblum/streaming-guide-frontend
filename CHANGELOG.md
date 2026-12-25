@@ -17,6 +17,14 @@ y este proyecto utiliza [SemVer](https://semver.org/lang/es/).
 
 ---
 
+## [1.41.1] - 2026-12-25
+
+### Fixed
+
+- **Programas que cruzan la medianoche desaparecían en el día siguiente**: un programa como *NAVIDAD OCCHIAMIN* (jueves 16:45 a viernes 01:00) o *TN DE NOCHE* (23:00 a 01:00) se veía en el overflow del día en que empieza, pero al pasar al día siguiente (por ejemplo con el botón "En vivo" a la madrugada) el tramo de 00:00 a la hora de fin no aparecía. Ahora ese tramo se dibuja al principio del día siguiente, en la grilla de compu y de celular, con su badge de en vivo. El lunes solo se arrastran los programas semanales del domingo, no los especiales ni los mensuales, porque el domingo que viene en la semana es el posterior y no el anterior.
+
+---
+
 ## [1.41.0] - 2026-12-21
 
 ### Added
