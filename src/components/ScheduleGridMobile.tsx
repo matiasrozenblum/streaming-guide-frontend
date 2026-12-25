@@ -12,7 +12,7 @@ import { ScheduleRow } from './ScheduleRow';
 import { NowIndicator } from './NowIndicator';
 import { getColorForChannel } from '@/utils/colors';
 import { useLayoutValues, DAY_ORDER, DAY_WITH_OVERFLOW_WIDTH_PX, DayOfWeek } from '@/constants/layout';
-import { getOverflowSchedules } from '@/utils/overflow';
+import { getCarryOverSchedules, getOverflowSchedules } from '@/utils/overflow';
 import { event as gaEvent } from '@/lib/gtag';
 import Clarity from '@microsoft/clarity';
 import { useSessionContext } from '@/contexts/SessionContext';
@@ -131,9 +131,16 @@ export const ScheduleGridMobile = ({ channels, schedules, categories, categories
     );
   }
 
-  const schedulesForDay = localizedSchedules.filter(s => s.day_of_week === selectedDay);
+  const selectedDayIndex = DAY_ORDER.indexOf(selectedDay as DayOfWeek);
+  const prevDay = DAY_ORDER[(selectedDayIndex + 6) % 7];
 
-  const nextDay = DAY_ORDER[(DAY_ORDER.indexOf(selectedDay as DayOfWeek) + 1) % 7];
+  // Rows of selectedDay plus the 00:00–end tail of the previous day's cross-midnight blocks.
+  const schedulesForDay = [
+    ...localizedSchedules.filter(s => s.day_of_week === selectedDay),
+    ...getCarryOverSchedules(localizedSchedules, selectedDay, prevDay),
+  ];
+
+  const nextDay = DAY_ORDER[(selectedDayIndex + 1) % 7];
 
   // Sunday overflow always uses nextWeekMondaySchedules (localized).
   // The overflow shows the start of the NEXT local day (Monday), which semantically belongs
